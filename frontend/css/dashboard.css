@@ -1,0 +1,86 @@
+:root{
+  --bg:#0f1320;--panel:#151a2c;--muted:#9aa3b2;--text:#e7ecf3;--acc:#6bc1ff;--ok:#12c48b;--warn:#ffcf5a;--bad:#ff6b6b;
+  --chip:#1e2440;--chip-br:#2a3158;--br:#232a45;--shadow:0 10px 30px rgba(0,0,0,.35);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:radial-gradient(1400px 600px at -200px -200px, #152246, transparent), linear-gradient(180deg, #0e142a, #0f1320 45%);
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+  color:var(--text);
+}
+
+/* Contenitore e tipografia */
+.container{max-width:1200px; margin:0 auto; padding:22px;}
+h1{margin:0 0 18px; font-size:26px; font-weight:700}
+h2{margin:4px 0 12px; font-size:18px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.row{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.mb-14{ margin-bottom:14px; }
+
+/* Topbar */
+.topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.user-badge{ display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid var(--br); border-radius:10px; background:rgba(21,26,44,.5) }
+.user-badge .name{font-weight:600}
+
+/* Form controls */
+input,select,button{
+  background:#0c1228; color:var(--text); border:1px solid var(--br);
+  border-radius:10px; padding:8px 10px; font-size:14px;
+}
+button{cursor:pointer}
+button.ghost{ background:transparent; }
+button.primary{ background:var(--acc); color:#041221; border:0; font-weight:700; }
+
+/* Layout */
+.layout{
+  display:grid;
+  grid-template-columns: 1.1fr 1.9fr; /* sinistra | destra */
+  gap:14px;
+  align-items:start;
+}
+.col{ display:flex; flex-direction:column; gap:14px; min-width:0; }
+@media (max-width: 1024px){ .layout{ grid-template-columns: 1fr; } }
+
+/* Pannelli */
+.panel{
+  position: relative; overflow: hidden;
+  background: rgba(21,26,44,.6);
+  border: 1px solid var(--br); border-radius: 14px; padding: 14px; box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+/* Card conto */
+.item{
+  display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+  padding:10px 12px; border:1px solid var(--br); border-radius:12px; background:rgba(8,12,28,.5); margin-bottom:8px;
+  flex-wrap: wrap; min-width:0;
+}
+.item .row{display:flex; gap:8px; align-items:center; flex-wrap: wrap;}
+#contiList{min-width:0; overflow:hidden;}
+.item b,.item .muted{word-break:break-word;}
+
+/* Badge e importi */
+.pill{display:inline-block; padding:2px 8px; border-radius:999px; border:1px solid var(--chip-br); background:var(--chip); color:#bcd2ff; font-size:12px}
+.pill.ok{ color:#0fd2a4; border-color:#155f54; background:#0a2c29}
+.pill.warn{ color:#ffce70; border-color:#6d5327; background:#2d230b}
+.pill.bad{ color:#ff8a8a; border-color:#6a2a2a; background:#2a0d0d}
+.pill.gray{ color:#a9b3c4; border-color:#30395f; background:#1b2038}
+.amount.plus{ color:#0fd2a4; font-weight:700 }
+.amount.minus{ color:#ff8a8a; font-weight:700 }
+
+/* Sezioni movimenti */
+.section-actions{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;}
+.tablewrap{max-height:520px; overflow:auto; border-radius:10px; border:1px solid var(--br); position:relative; z-index:0;}
+table{ width:100%; border-collapse: collapse; }
+thead th{ position:sticky; top:0; background:linear-gradient(180deg, rgba(39,49,86,.7), rgba(18,22,44,.7)); border-bottom:1px solid var(--br); text-align:left; padding:10px; font-size:12px; color:#a9b3c4; letter-spacing:.02em }
+tbody td{ border-bottom:1px solid var(--br); padding:10px; font-size:14px; vertical-align:top }
+tbody tr:hover{ background:rgba(255,255,255,.03) }
+
+/* Footer e toast */
+footer{ margin-top:14px; color:#7e89a0; font-size:12px; display:flex; justify-content:space-between; gap:10px }
+#toast{ position:fixed; right:16px; bottom:16px; background:#0b1225; border:1px solid var(--br); padding:10px 12px; border-radius:10px; display:none; box-shadow:var(--shadow)}
+#toast.show{ display:block }

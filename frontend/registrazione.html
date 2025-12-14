@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Marsica Bank — Registrazione</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root{
+      --bg:#0f1320;--panel:#151a2c;--br:#2a3158;--text:#e7ecf3;--acc:#6bc1ff;
+      --ok:#12c48b;--bad:#ff6b6b;--radius:16px;--shadow:0 10px 30px rgba(0,0,0,.25);
+    }
+    body{
+      margin:0;background:linear-gradient(180deg,#0e1220 0%,#0a0d18 100%);
+      color:var(--text);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial;
+      min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+    }
+    .card{
+      background:var(--panel);padding:28px 28px 20px;border-radius:var(--radius);
+      border:1px solid var(--br);box-shadow:var(--shadow);width:420px;max-width:100%;
+    }
+    h1{margin:0 0 16px;font-size:20px;text-align:center}
+    .row{display:flex;gap:10px}
+    .row > *{flex:1}
+    label{display:block;font-size:12px;color:#aab3ca;margin:10px 0 6px}
+    input{
+      width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--br);
+      background:#0f1430;color:var(--text)
+    }
+    input::placeholder{color:#7e88a0}
+    button{
+      width:100%;padding:11px 12px;margin-top:16px;border-radius:10px;border:none;
+      cursor:pointer;color:#fff;font-weight:600;background:linear-gradient(180deg,#1a7ef7,#1162c9);
+      transition:opacity .2s;
+    }
+    button:hover{opacity:.92}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .muted{color:#a3abc0;font-size:13px;text-align:center;margin-top:12px}
+    .muted a{color:var(--acc);text-decoration:none}
+    .toast{
+      position:fixed;bottom:20px;right:20px;background:#121735;padding:12px 14px;border-radius:12px;
+      border:1px solid var(--br);box-shadow:var(--shadow);display:none
+    }
+    .toast.show{display:block;animation:fade 3.2s ease forwards}
+    @keyframes fade{0%{opacity:0;transform:translateY(8px)}10%{opacity:1}90%{opacity:1}100%{opacity:0}}
+    .help{font-size:12px;color:#8fa0c8;margin-top:4px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>📝 Crea il tuo account</h1>
+
+    <label for="cf">Codice Fiscale</label>
+    <input id="cf" maxlength="16" placeholder="es. RSSMRA80A01H501U" />
+
+    <div class="row">
+      <div>
+        <label for="nome">Nome</label>
+        <input id="nome" placeholder="Nome">
+      </div>
+      <div>
+        <label for="cognome">Cognome</label>
+        <input id="cognome" placeholder="Cognome">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="es. mario.rossi@example.com">
+      </div>
+      <div>
+        <label for="tel">Telefono</label>
+        <input id="tel" placeholder="+39 ..." >
+      </div>
+    </div>
+
+    <label for="dn">Data di nascita</label>
+    <input id="dn" type="date">
+
+    <div class="row">
+      <div>
+        <label for="pwd">Password</label>
+        <input id="pwd" type="password" placeholder="min 6 caratteri">
+      </div>
+      <div>
+        <label for="pwd2">Conferma</label>
+        <input id="pwd2" type="password" placeholder="ripeti password">
+      </div>
+    </div>
+    <div class="help">Usa una password di almeno 6 caratteri.</div>
+
+    <button id="btnReg">Registrati</button>
+    <div class="muted">Hai già un account? <a href="index.html">Accedi</a></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    
+    const API_BASE = "";
+    const el = id => document.getElementById(id);
+    const toast = el('toast');
+
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(()=>toast.classList.remove('show'), 3200);
+    }
+
+    function validate() {
+      const cf = el('cf').value.trim().toUpperCase();
+      const nome = el('nome').value.trim();
+      const cognome = el('cognome').value.trim();
+      const email = el('email').value.trim().toLowerCase();
+      const tel = el('tel').value.trim();
+      const dn = el('dn').value; // YYYY-MM-DD
+      const pwd = el('pwd').value;
+      const pwd2 = el('pwd2').value;
+
+      if (!cf || !nome || !cognome || !email || !tel || !dn || !pwd) {
+        showToast('Compila tutti i campi obbligatori');
+        return null;
+      }
+      if (cf.length !== 16) {
+        showToast('Codice Fiscale non valido (16 caratteri)');
+        return null;
+      }
+      if (pwd.length < 6) {
+        showToast('Password troppo corta (min 6)');
+        return null;
+      }
+      if (pwd !== pwd2) {
+        showToast('Le password non coincidono');
+        return null;
+      }
+      return { cf, nome, cognome, email, tel, dn, pwd };
+    }
+
+    el('btnReg').onclick = async ()=>{
+      const v = validate();
+      if(!v) return;
+
+      el('btnReg').disabled = true;
+      try{
+        const payload = {
+          codiceFiscale: v.cf,
+          nome: v.nome,
+          cognome: v.cognome,
+          email: v.email,
+          telefono: v.tel,
+          dataNascita: v.dn,
+          password: v.pwd
+        };
+
+        const r = await fetch(`${API_BASE}/api/v1/auth/registrazione`,{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+
+        const data = await r.json();
+        if(!r.ok){
+          showToast(data.error || 'Errore registrazione');
+          el('btnReg').disabled = false;
+          return;
+        }
+
+        // reindirizzamento al login
+        showToast('Registrazione completata, reindirizzamento al login in corso…');
+        setTimeout(()=>window.location.href='index.html', 1000);
+
+      }catch(err){
+        showToast(err.message || 'Errore di connessione');
+        el('btnReg').disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

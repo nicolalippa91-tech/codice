@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>Marsica Bank — Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- CSS esterno -->
+  <link rel="stylesheet" href="./css/dashboard.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="row">
+        <h1>Marsica Bank</h1>
+      </div>
+      <div class="user-badge" id="userBadge">
+        <span class="name">👤 Utente</span>
+        <span class="muted small">CF: —</span>
+        <button id="btnLogout" class="ghost">Esci</button>
+      </div>
+    </div>
+
+    <!-- Barra azioni -->
+    <div class="panel mb-14">
+      <div class="row">
+        <button id="btnReload">Ricarica Pagina</button>
+      </div>
+    </div>
+
+    <!-- Layout: sinistra (Crea, Conti) | destra (Bonifico, Ricarica, Movimenti) -->
+    <div class="layout">
+      <!-- Colonna sinistra -->
+      <div class="col">
+        <div class="panel" id="panel-crea">
+          <h2>Crea conto</h2>
+          <div class="row">
+            <select id="contoTipo" title="Tipo di conto">
+              <option value="corrente">Conto corrente</option>
+              <option value="risparmio">Risparmio</option>
+              <option value="deposito">Deposito</option>
+            </select>
+            <button id="btnCreaConto" class="primary">Crea nuovo conto</button>
+          </div>
+          <div class="small muted">Seleziona il tipo prima di creare.</div>
+        </div>
+
+        <div class="panel" id="panel-conti">
+          <h2>Conti</h2>
+          <div id="contiList"></div>
+        </div>
+      </div>
+
+      <!--Colonna Destra-->
+      <div class="col">
+        <div class="panel" id="panel-bonifico">
+          <h2>Bonifico</h2>
+          <div class="row">
+            <select id="srcAccount"></select>
+            <input id="destIban" placeholder="IBAN destinatario (obbligatorio)" />
+            <input id="importoBonifico" type="number" step="0.01" placeholder="Importo (€)" />
+            <input id="causale" placeholder="Causale (es. Affitto, Stipendio...)" />
+            <button id="btnBonifico">Invia</button>
+          </div>
+          <div class="small muted">
+            Inserisci l'IBAN del destinatario. I bonifici verso conti Marsica Bank non hanno commissioni.
+          </div>
+        </div>
+
+        <div class="panel" id="panel-ricarica">
+          <h2>Ricarica telefonica</h2>
+          <div class="row">
+            <select id="telAccount"></select>
+            <input id="telefono" placeholder="Numero" />
+            <input id="operatore" placeholder="Operatore" />
+            <input id="importoTel" type="number" step="0.01" placeholder="Importo" />
+            <button id="btnRicaricaTel">Ricarica</button>
+          </div>
+        </div>
+
+        <div class="panel" id="panel-mov">
+          <h2>Movimenti</h2>
+          <div class="tablewrap">
+            <table id="movTable">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Data</th>
+                  <th>Tipo/Categoria</th>
+                  <th>Canale</th>
+                  <th>Stato</th>
+                  <th>Descrizione</th>
+                  <th>Contropartita</th>
+                  <th>Importo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="8" class="muted">Nessun movimento</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div><!-- /col destra -->
+    </div><!-- /layout -->
+
+    <footer>
+      <span>Marsica Bank</span>
+      <span id="stats" class="muted small"></span>
+    </footer>
+
+    <div id="toast">Ok</div>
+  </div>
+
+  <!-- JS -->
+  <script>
+    const API_BASE = "";
+    const el = s => document.querySelector(s);
+    const toast = el('#toast');
+    const contiList = el('#contiList');
+    const srcAccount = el('#srcAccount');
+    const telAccount = el('#telAccount');
+    const userBadge = el('#userBadge');
+    const btnReload = el('#btnReload');
+
+    let CURRENT_MOV_ACCOUNT = null;
+
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(()=>toast.classList.remove('show'),2500);
+    }
+
+    // sessione in sessionStorage
+    function getCF(){ return (sessionStorage.getItem('cf')||'').trim(); }
+
+    function logoutWithMessage(msg){
+      try { sessionStorage.clear(); } catch(e) {}
+      if (msg) showToast(msg);
+      setTimeout(()=>location.href='index.html', 350);
+    }
+
+    function updateUserBadge(){
+      const cf=getCF();
+      userBadge.innerHTML = `<span class="name">👤 Utente</span> <span class="muted small">CF: ${cf||'—'}</span> <button id="btnLogout" class="ghost">Esci</button>`;
+      el('#btnLogout').onclick = ()=> logoutWithMessage('Logout eseguito');
+    }
+
+    // implemento logout automatico per inattività
+    (function setupIdleLogout(){
+      const IDLE_MINUTES = 10;
+      const IDLE_MS = IDLE_MINUTES * 60 * 1000;
+      let idleTimer = null;
+
+      function resetTimer(){
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          logoutWithMessage('Sessione scaduta per inattività');
+        }, IDLE_MS);
+      }
+
+      ['mousemove','mousedown','keydown','touchstart','scroll'].forEach(evt =>
+        window.addEventListener(evt, resetTimer, { passive: true })
+      );
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) resetTimer();
+      });
+
+      resetTimer();
+    })();
+
+    btnReload.onclick = () => reloadEverything();
+
+    async function reloadEverything(){
+      const cf=getCF();
+      if(!cf){
+        showToast('Sessione scaduta. Torna al login.');
+        setTimeout(()=>location.href='index.html',600);
+        return;
+      }
+      await loadConti(cf);
+      syncSelectors();
+      if (!CURRENT_MOV_ACCOUNT) {
+        const first = (window._contiCache && window._contiCache[0]?.nConto) || null;
+        if (first) CURRENT_MOV_ACCOUNT = first;
+      }
+      if (CURRENT_MOV_ACCOUNT) loadMovimenti(CURRENT_MOV_ACCOUNT);
+    }
+
+    async function loadConti(cf){
+      contiList.innerHTML='<div class="muted">Caricamento conti…</div>';
+      const r=await fetch(`${API_BASE}/api/v1/conti?cf=${encodeURIComponent(cf)}`);
+      const data=await r.json();
+      renderConti(data||[]);
+    }
+
+    function renderConti(conti){
+      contiList.innerHTML=conti.map(c=>`
+      <div class="item">
+        <div>
+          <div><b>${c.nConto}</b> • <span class="muted">${c.iban||''}</span></div>
+          <div class="small muted">Tipo: ${c.tipo} • Apertura: ${c.dataApertura?new Date(c.dataApertura).toLocaleString():'-'}</div>
+        </div>
+        <div class="row">
+          <span class="pill gray amount">Saldo: <b>${formatAmount(c.saldo)} €</b></span>
+          <button class="ghost" onclick="setMovAccount('${c.nConto}')">Vedi movimenti</button>
+        </div>
+      </div>`).join('');
+      window._contiCache=conti;
+    }
+
+    function syncSelectors(){
+      const conti=window._contiCache||[];
+      const opts=conti.map(c=>`<option value="${c.nConto}">${c.nConto} — ${formatAmount(c.saldo)} €</option>`).join('');
+      [srcAccount,telAccount].forEach(sel=>sel.innerHTML=opts);
+    }
+
+    window.setMovAccount = function(n){
+      CURRENT_MOV_ACCOUNT = n;
+      loadMovimenti(n);
+      showToast('Movimenti aggiornati');
+    };
+
+    async function loadMovimenti(n){
+      const tb=document.querySelector('#movTable tbody');
+      tb.innerHTML='<tr><td colspan="8" class="muted">Caricamento…</td></tr>';
+      const r=await fetch(`${API_BASE}/api/v1/movimenti/?nConto=${encodeURIComponent(n)}`);
+      const data=await r.json();
+      const items=data.items||data.movimenti||(Array.isArray(data)?data:[]);
+      tb.innerHTML=items.length?items.map(renderRow).join(''):`<tr><td colspan="8" class="muted">Nessun movimento</td></tr>`;
+    }
+
+    function renderRow(m){
+      const date=m.created_at?new Date(m.created_at).toLocaleString():'-';
+      const sign=(m.verso==='uscita')?'-':'+';
+      const cls=(m.verso==='uscita')?'minus':'plus';
+      return `<tr>
+        <td>${m.id}</td>
+        <td>${date}</td>
+        <td><span class="pill gray">${(m.verso||"")}/${(m.categoria||"")}</span></td>
+        <td>${m.canale||''}</td>
+        <td>${m.stato||''}</td>
+        <td>${m.descrizione||''}</td>
+        <td>${m.contropartita||''}</td>
+        <td class="amount ${cls}">${sign}${formatAmount(m.importo)} €</td>
+      </tr>`;
+    }
+
+    el('#btnCreaConto').onclick = async ()=>{
+      const btn = el('#btnCreaConto');
+      const tipoSel = el('#contoTipo')?.value || 'corrente';
+      const cf = getCF();
+
+      btn.disabled = true;
+      try{
+        const r = await fetch(`${API_BASE}/api/v1/conti/`, {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ tipo: tipoSel, cf: cf })
+        });
+
+        const data = await r.json();
+        if(!r.ok){ showToast(data?.error || 'Errore creazione conto'); return; }
+
+        showToast(`Conto "${tipoSel}" creato`);
+        await reloadEverything();
+
+        const created = data?.conto?.nConto || null;
+        if (created) setMovAccount(created);
+
+      } catch(err){
+        showToast('Errore di rete');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    el('#btnBonifico').onclick = async ()=>{
+      const body = {
+        nConto_sorgente: el('#srcAccount').value,
+        iban_destinatario: el('#destIban').value.trim(),
+        importo: el('#importoBonifico').value,
+        descrizione: el('#causale').value || 'Bonifico'
+      };
+
+      if(!body.nConto_sorgente || !body.importo || !body.iban_destinatario){
+        showToast('Compila IBAN destinatario e importo'); return;
+      }
+
+      const btn = el('#btnBonifico'); btn.disabled = true;
+      try{
+        const r = await fetch(`${API_BASE}/api/v1/movimenti/bonifico`, {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+        });
+        const data = await r.json();
+
+        if (!r.ok || !data.ok){
+          showToast(data?.error || 'Errore bonifico');
+        } else {
+          const msg = data.interno ? 'Bonifico interno eseguito' : `Bonifico esterno eseguito (commissione ${data.commissione.toFixed(2)} €)`;
+          showToast(msg);
+          await reloadEverything();
+          setMovAccount(body.nConto_sorgente);
+        }
+      } catch {
+        showToast('Errore di rete');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    el('#btnRicaricaTel').onclick = async ()=>{
+      const nConto  = el('#telAccount').value;
+      const numero  = el('#telefono').value.trim();
+      const importo = el('#importoTel').value;
+
+      if(!nConto || !numero || !importo){
+        showToast('Compila conto, numero e importo');
+        return;
+      }
+
+      const operatore   = (el('#operatore').value || 'TELCO').trim();
+      const descrizione = `Ricarica ${operatore} ${numero}`;
+
+      const btn = el('#btnRicaricaTel');
+      btn.disabled = true;
+
+      try{
+        const r = await fetch(`${API_BASE}/api/v1/movimenti/ricarica`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nConto, numero, importo, descrizione })
+        });
+
+        const data = await r.json();
+
+        if(!r.ok || !data.ok){
+          showToast(data?.error || 'Errore ricarica');
+        } else {
+          showToast('Ricarica effettuata');
+          await reloadEverything();
+          setMovAccount(nConto);
+        }
+      } catch(e){
+        console.error(e);
+        showToast('Errore di rete');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    function formatAmount(x){
+      return Number(x || 0).toLocaleString('it-IT', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    (function init(){
+      const cf = getCF();
+      if(!cf){
+        location.href = 'index.html';
+        return;
+      }
+      updateUserBadge();
+      reloadEverything();
+    })();
+
+  </script>
+</body>
+</html>

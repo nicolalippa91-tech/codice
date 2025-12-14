@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Marsica Bank — Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root{
+      --bg:#0f1320;--panel:#151a2c;--br:#2a3158;--text:#e7ecf3;--acc:#6bc1ff;
+      --ok:#12c48b;--bad:#ff6b6b;--radius:16px;--shadow:0 10px 30px rgba(0,0,0,.25);
+    }
+    body{
+      margin:0;background:linear-gradient(180deg,#0e1220 0%,#0a0d18 100%);
+      color:var(--text);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial;
+      height:100vh;display:flex;align-items:center;justify-content:center;
+    }
+    .card{
+      background:var(--panel);padding:40px;border-radius:var(--radius);
+      border:1px solid var(--br);box-shadow:var(--shadow);width:320px;
+    }
+    h1{text-align:center;margin:0 0 24px;font-size:20px}
+    input{width:100%;padding:10px 12px;margin:8px 0;border-radius:10px;
+          border:1px solid var(--br);background:#0f1430;color:var(--text);}
+    button{width:100%;padding:10px 12px;margin-top:10px;border-radius:10px;
+           border:none;cursor:pointer;color:#fff;font-weight:600;
+           background:linear-gradient(180deg,#1a7ef7,#1162c9);}
+    button:hover{opacity:.9}
+    .muted{text-align:center;color:#a3abc0;font-size:13px;margin-top:16px}
+    .muted a{color:var(--acc);text-decoration:none}
+    .toast{position:fixed;bottom:20px;right:20px;background:#121735;
+           padding:12px 14px;border-radius:12px;border:1px solid var(--br);
+           box-shadow:var(--shadow);display:none}
+    .toast.show{display:block;animation:fade 3.2s ease forwards}
+    @keyframes fade{0%{opacity:0;transform:translateY(8px)}10%{opacity:1}90%{opacity:1}100%{opacity:0}}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🔐 Marsica Bank</h1>
+    <input id="email" type="email" placeholder="Email">
+    <input id="pwd" placeholder="Password" type="password">
+    <button id="btnLogin">Accedi</button>
+    <div class="muted">
+      Non hai un account? <a href="registrazione.html">Registrati</a>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    
+    const API_BASE = "";
+
+    const emailEl = document.getElementById("email");
+    const pwdEl = document.getElementById("pwd");
+    const btn = document.getElementById("btnLogin");
+    const toast = document.getElementById("toast");
+
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(()=>toast.classList.remove("show"),3200);
+    }
+
+    btn.onclick = async ()=>{
+      const email = emailEl.value.trim().toLowerCase();
+      const pwd = pwdEl.value;
+      if(!email || !pwd){ showToast("Inserisci email e password"); return; }
+
+      btn.disabled = true;
+      try{
+        const r = await fetch(`${API_BASE}/api/v1/auth/login`,{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({ email, password: pwd })
+        });
+        const data = await r.json();
+        if(!r.ok){
+          showToast(data.error || "Errore di accesso");
+        }else{
+          //  sessione valida solo finché la finestra del browser resta aperta
+          sessionStorage.clear();
+          sessionStorage.setItem("cf", data.codiceFiscale || "");
+          sessionStorage.setItem("user_nome", data.nome || "");
+          sessionStorage.setItem("user_cognome", data.cognome || "");
+          sessionStorage.setItem("email", data.email || email);
+
+          showToast("Accesso riuscito, reindirizzamento...");
+          setTimeout(()=>{ window.location.href = "dashboard.html"; }, 800);
+        }
+      }catch(e){
+        showToast("Errore connessione server");
+      }finally{
+        btn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
+
